@@ -16,8 +16,10 @@ import re
 import sys
 from pathlib import Path
 from datetime import datetime
-import os
+from html import escape
+from html.parser import HTMLParser
 import shutil
+from tempfile import TemporaryDirectory, mkdtemp
 
 
 SOURCE_DIRECTORY = "source"
@@ -33,13 +35,17 @@ class SCSET(Enum):  # "Section Compilation Settings"
     NO_RESTORE_CODE = 5
 
 
-def error(message: str):
-    print("+------------------+")
-    print("| Makompile Error! |")
-    print("+------------------+")
-    print("Makompile couldn't compile <CURRENT FILE>. The error was:")
-    print(message)
-    sys.exit(1)
+class MakompileError(Exception):
+    pass
+
+
+class TitleText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts: List[str] = []
+
+    def handle_data(self, data: str):
+        self.parts.append(data)
 
 
 def make_link(text: str, destination: str) -> str:
@@ -179,7 +185,7 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
     for image_match in image_matches:
         tag_contents = image_match[2:-2].strip()
         if not tag_contents:
-            error(f"The image tag '{image_match}' is empty.")
+            raise MakompileError(f"The image tag '{image_match}' is empty.")
         tokens = tag_contents.split("|")
         image_info = {
             "img": "",
@@ -193,17 +199,17 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
             command = parts[0].lower()
             if command in image_info:
                 if len(parts) != 2:
-                    error(f"The image tag '{image_match}' has an invalid parameter: '{token}'.")
+                    raise MakompileError(f"The image tag '{image_match}' has an invalid parameter: '{token}'.")
                 if image_info[command]:
-                    error(f"The image tag '{image_match}' has duplicated too many '{command}' parameters.")
+                    raise MakompileError(f"The image tag '{image_match}' has duplicated too many '{command}' parameters.")
                 else:
                     image_info[command] = parts[1]
             elif command == "expand":
                 image_info["link"] = image_info["img"]
             else:
-                error(f"The image tag '{image_match}' has an unknown parameter '{command}'.")
+                raise MakompileError(f"The image tag '{image_match}' has an unknown parameter '{command}'.")
         if not image_info["img"]:
-            error(f"The image tag '{image_match}' is missing the image path.")
+            raise MakompileError(f"The image tag '{image_match}' is missing the image path.")
         html_image_tag = f"<img src=\"{image_info['img']}\""
         if image_info["alt"]:
             html_image_tag += f" alt=\"{image_info['alt']}\""
@@ -221,10 +227,10 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
     for link_match in link_matches:
         tag_contents = link_match[1:-1].strip()
         if not tag_contents:
-            error(f"The link tag '{link_match}' is empty.")
+            raise MakompileError(f"The link tag '{link_match}' is empty.")
         tokens = tag_contents.split("|")
         if len(tokens) > 2:
-            error(f"The link tag '{link_match}' has has too many arguments.")
+            raise MakompileError(f"The link tag '{link_match}' has too many arguments.")
         if len(tokens) == 1:
             section = section.replace(link_match, make_link(tag_contents, tag_contents))
         else:
@@ -258,12 +264,12 @@ def turn_file_into_sections(file_contents: str) -> List[str]:
     # +--------------------------+
     # | Split file into sections |
     # +--------------------------+
-    code_mode = False
+    code_start_line = None
     current_section = ""
     file_contents += "\n\n"
     lines = file_contents.split("\n")
-    for line in lines:
-        if not code_mode:
+    for line_number, line in enumerate(lines, start=1):
+        if code_start_line is None:
             if line.strip() == "":  # Empty Line
                 if current_section:
                     sections.append(current_section)
@@ -272,7 +278,7 @@ def turn_file_into_sections(file_contents: str) -> List[str]:
                 if current_section:
                     sections.append(current_section)
                 current_section = "<pre>"
-                code_mode = True
+                code_start_line = line_number
             else:
                 current_section += line + "\n"
         else:
@@ -281,11 +287,14 @@ def turn_file_into_sections(file_contents: str) -> List[str]:
                     current_section += "</pre>"
                     sections.append(current_section)
                 current_section = ""
-                code_mode = False
+                code_start_line = None
             else:
                 if current_section:
                     current_section += "\n"
                 current_section += line
+
+    if code_start_line is not None:
+        raise MakompileError(f"Unclosed code block starting on line {code_start_line}.")
 
     # +-------------------+
     # | Sanitize Sections |
@@ -295,7 +304,7 @@ def turn_file_into_sections(file_contents: str) -> List[str]:
     return sections
 
 
-def save_page(filename_stem, title, page_html, previous_doc, next_doc, page_number="", link_home=False):
+def save_page(output_directory, filename_stem, title, page_html, previous_doc, next_doc, page_number="", link_home=False):
     now = datetime.now()
     compiled_date = now.strftime("%a %b %d %H:%M:%S %z %Y")
     home_link = ""
@@ -305,7 +314,7 @@ def save_page(filename_stem, title, page_html, previous_doc, next_doc, page_numb
     <html>
     <head>
         <meta charset="utf-8">
-        <title>{title}</title>
+        <title>{escape(title, quote=False)}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
     </head>
     <style>
@@ -320,7 +329,7 @@ def save_page(filename_stem, title, page_html, previous_doc, next_doc, page_numb
         <a href=sitemap.html>Contents</a> |
         <a href="{previous_doc}">←</a> |
         <a href="{next_doc}">→</a> |
-        <span id="page-number">{page_number}</span>
+        <span id="page-number">{escape(page_number, quote=False)}</span>
     </div>
 
     <hr>
@@ -333,7 +342,7 @@ def save_page(filename_stem, title, page_html, previous_doc, next_doc, page_numb
         <a href=sitemap.html>Contents</a> |
         <a href="{previous_doc}">←</a> |
         <a href="{next_doc}">→</a> |
-        <span id="page-number">{page_number}</span>
+        <span id="page-number">{escape(page_number, quote=False)}</span>
     </div>
 
     <hr>
@@ -345,8 +354,7 @@ def save_page(filename_stem, title, page_html, previous_doc, next_doc, page_numb
     </body>
     </html>
     """
-    Path(RESULT_DIRECTORY).mkdir(parents=True, exist_ok=True)
-    with open(Path(RESULT_DIRECTORY) / translate_page_name(Path(filename_stem)), "w") as f:
+    with open(output_directory / translate_page_name(Path(filename_stem)), "w") as f:
         f.write(page_html)
 
 
@@ -360,79 +368,65 @@ def translate_page_name(filename):
     return sanitize_url_string(str(filename.with_suffix(".html")))
 
 
-def copy_included():
-    # Ensure RESULT_DIRECTORY exists
-    if not os.path.exists(RESULT_DIRECTORY):
-        os.makedirs(RESULT_DIRECTORY)
-    else:
-        # Delete all contents inside RESULT_DIRECTORY
-        for item in os.listdir(RESULT_DIRECTORY):
-            item_path = os.path.join(RESULT_DIRECTORY, item)
-            if os.path.isfile(item_path) or os.path.islink(item_path):
-                os.unlink(item_path)
-            elif os.path.isdir(item_path):
-                shutil.rmtree(item_path)
-
-    # Ensure INCLUDED_FOLDER exists
-    if os.path.exists(INCLUDED_FOLDER):
-        # Copy contents from INCLUDED_FOLDER to RESULT_DIRECTORY
-        for item in os.listdir(INCLUDED_FOLDER):
-            src_path = os.path.join(INCLUDED_FOLDER, item)
-            dest_path = os.path.join(RESULT_DIRECTORY, item)
-            if os.path.isdir(src_path):
-                shutil.copytree(src_path, dest_path)
+def copy_included(output_directory):
+    output_directory.mkdir()
+    includes = Path(INCLUDED_FOLDER)
+    if includes.exists():
+        for source in includes.iterdir():
+            destination = output_directory / source.name
+            if source.is_dir():
+                shutil.copytree(source, destination)
             else:
-                shutil.copy2(src_path, dest_path)
+                shutil.copy2(source, destination)
 
 
-if __name__ == "__main__":
+def publish_site(staged_site, output_directory):
+    if not output_directory.exists():
+        staged_site.replace(output_directory)
+        return
+
+    backup_directory = Path(mkdtemp(prefix=f".{output_directory.name}-backup-", dir=output_directory.parent))
+    previous_site = backup_directory / "site"
     try:
-        with open('styles.css', 'r') as f:
-            css = f.read()
-    except FileNotFoundError:
-        error("CSS file 'styles.css' not found.")
+        output_directory.replace(previous_site)
+        staged_site.replace(output_directory)
+    except (OSError, KeyboardInterrupt):
+        if previous_site.exists() and not output_directory.exists():
+            try:
+                previous_site.replace(output_directory)
+            except OSError as exc:
+                raise MakompileError(
+                    f"Could not restore '{output_directory}'. The previous site is at '{previous_site}': {exc}"
+                ) from exc
+        raise
+    finally:
+        if output_directory.exists() or not previous_site.exists():
+            shutil.rmtree(backup_directory, ignore_errors=True)
 
-    docs_path = Path(SOURCE_DIRECTORY)
-    if not docs_path.exists() or not docs_path.is_dir():
-        error(f"Source directory at '{SOURCE_DIRECTORY}' not found.")
 
-    files = docs_path.glob("*.txt")
-    files = sorted(files)
-    document_names = []
-    for file in files:
-        document_names.append(file.stem.lower())
+def build_site(files, output_directory):
+    copy_included(output_directory)
     document_titles = {}
-
-    if not files:
-        error(f"Source directory at '{SOURCE_DIRECTORY}' doesn't contain any .txt files.")
-
     has_home = "home" in document_names
 
-    if "index" in document_names:
-        error(f"You cannot have a file called 'index.txt' in your '{SOURCE_DIRECTORY}' source directory.")
-
-    copy_included()
-    
-    for i in range(0, len(files)):
-        file = files[i]
+    for i, file in enumerate(files):
         page_html = ""
-        title = ""
-        filename = Path(file)
-        if str(filename) != str(filename).lower():
-            error(f"The filename '{file}' is not in lowercase.")
-        with open(filename) as f:
-            sections = turn_file_into_sections(f.read())
+        title = None
+        try:
+            sections = turn_file_into_sections(file.read_text())
             for section in sections:
-                if section[0:5] == "<pre>":
-                    section_html = section
-                else:
-                    section_html = compile_section(section)
-                if section_html[0:4] == "<h1>" and not title:
-                    title = section_html[4:-5]
+                section_html = section if section.startswith("<pre>") else compile_section(section)
+                if title is None and section_html.startswith("<h1>"):
+                    parser = TitleText()
+                    parser.feed(section_html)
+                    parser.close()
+                    title = "".join(parser.parts).strip()
                 page_html += "\n" + section_html
+        except (MakompileError, OSError, UnicodeError) as exc:
+            raise MakompileError(f"{file}: {exc}") from exc
         if not title:
-            title = str(file.stem).title()
-        document_titles[filename] = title
+            title = file.stem.title()
+        document_titles[file] = title
         previous_doc = "sitemap.html"
         if i > 0:
             previous_doc = translate_page_name(Path(files[i - 1].stem))
@@ -444,19 +438,19 @@ if __name__ == "__main__":
             page_number += f" – {title}"
         else:
             page_number += f" – Homepage"
-        save_page(filename.stem, title, page_html, previous_doc, next_doc, page_number, has_home)
+        save_page(output_directory, file.stem, title, page_html, previous_doc, next_doc, page_number, has_home)
 
     # Create table of contents
     page_html = "<h1>Table of Contents</h1>"
     index_image = Path("images") / "index_image.png"
-    if (Path(RESULT_DIRECTORY) / index_image).is_file():
+    if (output_directory / index_image).is_file():
         page_html += f'\n<p><img src="{index_image.as_posix()}" alt=""></p>'
     page_html += '\n<ol id="table-of-contents">'
     for file in sorted(files, key=document_titles.__getitem__):
         page_path = translate_page_name(Path(file.stem))
-        page_title = document_titles[file]
+        page_title = escape(document_titles[file], quote=False)
         if file.stem == "home":
-            page_title += " <i><small>(Homepage)</small></i>"
+            page_title += " (Homepage)"
         page_html += f'\n<li><a href="{page_path}">{page_title}</a></li>'
     page_html += "\n</ol>"
     previous_doc = translate_page_name(Path(files[- 1].stem))
@@ -466,4 +460,52 @@ if __name__ == "__main__":
         pager_text += f" ({len(document_names)} pages)"
     else:
         pager_text += f" ({len(document_names)} page)"
-    save_page("sitemap", "Table of Contents", page_html, previous_doc, next_doc, pager_text, has_home)
+    save_page(output_directory, "sitemap", "Table of Contents", page_html, previous_doc, next_doc, pager_text, has_home)
+
+
+def main():
+    global css, document_names
+    try:
+        css = Path("styles.css").read_text()
+    except FileNotFoundError:
+        raise MakompileError("CSS file 'styles.css' not found.")
+
+    source_directory = Path(SOURCE_DIRECTORY)
+    if not source_directory.is_dir():
+        raise MakompileError(f"Source directory at '{SOURCE_DIRECTORY}' not found.")
+
+    files = sorted(source_directory.glob("*.txt"))
+    if not files:
+        raise MakompileError(f"Source directory at '{SOURCE_DIRECTORY}' doesn't contain any .txt files.")
+
+    document_names = [file.stem.lower() for file in files]
+    if "index" in document_names:
+        raise MakompileError(f"You cannot have a file called 'index.txt' in your '{SOURCE_DIRECTORY}' source directory.")
+
+    output_names = {"sitemap.html": "the generated table of contents"}
+    for file in files:
+        if str(file) != str(file).lower():
+            raise MakompileError(f"The filename '{file}' is not in lowercase.")
+        output_name = translate_page_name(Path(file.stem))
+        if output_name in output_names:
+            raise MakompileError(f"'{file}' and {output_names[output_name]} both produce '{output_name}'.")
+        output_names[output_name] = f"'{file}'"
+
+    output_directory = Path(RESULT_DIRECTORY).resolve()
+    if output_directory.exists() and not output_directory.is_dir():
+        raise MakompileError(f"Output path '{RESULT_DIRECTORY}' is not a directory.")
+    with TemporaryDirectory(prefix=f".{output_directory.name}-build-", dir=output_directory.parent) as temporary_directory:
+        staged_site = Path(temporary_directory) / "site"
+        build_site(files, staged_site)
+        publish_site(staged_site, output_directory)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (MakompileError, OSError, UnicodeError) as exc:
+        print("+------------------+")
+        print("| Makompile Error! |")
+        print("+------------------+")
+        print(exc)
+        sys.exit(1)

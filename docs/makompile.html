@@ -124,12 +124,14 @@ Leave <code>sitemap.html</code> for the generated table of contents, so avoid <c
 <p>Try to keep the names of your txt files in only <code>A-z</code> letters, numbers, and the characters
 <code>_</code>, <code>-</code>, <code>~</code> and <code>.</code>, otherwise some errors may arise.
 Spaces become underscores in the output, so <code>like this.txt</code> becomes <code>like_this.html</code>.
-Extra dots can also change the filename. For example, <code>release.notes.txt</code> becomes <code>release.html</code>.</p>
+Extra dots can also change the filename. For example, <code>release.notes.txt</code> becomes <code>release.html</code>.
+If two source files would write the same HTML file, the build stops and names both files.</p>
 <h2>Compiling your Makompile Project</h2>
 <p>To compile your Makompile project just run <code>python3 makompile.py</code> from the
 root of your project. A <code>/docs</code> directory will be created with all your site inside
 of it.</p>
-<p>A rebuild clears out <code>/docs</code> before copying your includes and generating pages.
+<p>A successful rebuild replaces <code>/docs</code> with the new pages and includes.
+If the build fails, the previous site stays in place.
 Keep your original files in <code>/source</code> and <code>/include</code>. The compiler embeds
 <code>styles.css</code> in each page.</p>
 <h3>Table of Contents</h3>
@@ -145,8 +147,9 @@ arrows go through the table of contents between the last and first pages.</p>
 <p>Lines that start with <code>###</code> are sub-subtitles. They look somewhat big.</p>
 <p>Leave a blank line between paragraphs and after headings. You can wrap a
 paragraph across several lines in the source.</p>
-<p>The first <code>#</code> title is used in the browser tab and table of contents. If
-there's no <code>#</code> title, Makompile uses the capitalized filename without <code>.txt</code>.</p>
+<p>The first <code>#</code> title is used in the browser tab and table of contents, with its
+formatting stripped. If there's no <code>#</code> title, Makompile uses the capitalized
+filename without <code>.txt</code>.</p>
 <h3>Links</h3>
 <p>Links to pages within your website are written <code>[Like This]</code>, assuming a file named
 <code>like this.txt</code> exists in your <code>/source</code> directory. <code>[LIKE THIS]</code> and <code>[LiKe ThIs]</code>
@@ -256,6 +259,7 @@ lines the code, and then closing it with another line that's just three backtick
 # each line here so that the ``` inside this code section will not close
 # the code section.
 # ```</pre>
+<p>A code block without closing backticks causes a build error.</p>
 <p>Makompile passes HTML through to the browser, even inside code. To show
 literal HTML in a code example, write entities like <code>&amp;lt;</code> and <code>&amp;gt;</code>.</p>
 <p>That's it!</p>

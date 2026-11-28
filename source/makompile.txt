@@ -38,6 +38,7 @@ Try to keep the names of your txt files in only `A-z` letters, numbers, and the 
 `_`, `-`, `~` and `.`, otherwise some errors may arise.
 Spaces become underscores in the output, so `like this.txt` becomes `like_this.html`.
 Extra dots can also change the filename. For example, `release.notes.txt` becomes `release.html`.
+If two source files would write the same HTML file, the build stops and names both files.
 
 ## Compiling your Makompile Project
 
@@ -45,7 +46,8 @@ To compile your Makompile project just run `python3 makompile.py` from the
 root of your project. A `/docs` directory will be created with all your site inside
 of it.
 
-A rebuild clears out `/docs` before copying your includes and generating pages.
+A successful rebuild replaces `/docs` with the new pages and includes.
+If the build fails, the previous site stays in place.
 Keep your original files in `/source` and `/include`. The compiler embeds
 `styles.css` in each page.
 
@@ -71,8 +73,9 @@ Lines that start with `###` are sub-subtitles. They look somewhat big.
 Leave a blank line between paragraphs and after headings. You can wrap a
 paragraph across several lines in the source.
 
-The first `#` title is used in the browser tab and table of contents. If
-there's no `#` title, Makompile uses the capitalized filename without `.txt`.
+The first `#` title is used in the browser tab and table of contents, with its
+formatting stripped. If there's no `#` title, Makompile uses the capitalized
+filename without `.txt`.
 
 ### Links
 
@@ -174,6 +177,8 @@ lines the code, and then closing it with another line that's just three backtick
 # the code section.
 # ```
 ```
+
+A code block without closing backticks causes a build error.
 
 Makompile passes HTML through to the browser, even inside code. To show
 literal HTML in a code example, write entities like `&amp;lt;` and `&amp;gt;`.
