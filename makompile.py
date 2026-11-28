@@ -50,10 +50,6 @@ def make_link(text: str, destination: str) -> str:
 
 
 def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_replacements = []) -> str:
-    #print("")
-    #print("------")
-    #print("Compiling:")
-    #print(section)
     if not section:
         return ""
 
@@ -124,7 +120,6 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
     # +------------+
     if SCSET.NO_LISTS not in settings:
         if section[0] == "*" or section[0] == "%":
-            #print("FOUND A LIST IN THIS SECTION!")
             list_bullet = section[0]
             section_lines = section.split("\n")
             list_items = []
@@ -133,7 +128,6 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
                     list_items.append(line)
                 else:
                     list_items[-1] += f"\n{line}"
-            #print("List items:", list_items)
             list_html = ""
             if SCSET.LIST_DEPTH not in settings or True:
                 if list_bullet == "*":
@@ -143,18 +137,15 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
             for list_item in list_items:
                 content = list_item[1:].strip()
                 content_lines = content.split("\n")
-                #print("Content lines:", content_lines)
                 list_html += "\n<li>"
                 sublist_parts = [""]
                 depth = 2 if SCSET.LIST_DEPTH not in settings else settings[SCSET.LIST_DEPTH] + 2
-                print("\n• Content Lines:", content_lines)
                 for content_line in content_lines:
                     if len(content_line) >= depth + 1 and content_line[0:depth+1] == f"{depth * ' '}{list_bullet}":
                         content_line = content_line[depth:]
                         if len(sublist_parts) == 1:
                             sublist_parts.append("")
                     sublist_parts[-1] += f"\n{content_line}"
-                print("• Sublist parts:", sublist_parts)
                 for sublist_part in sublist_parts:
                     list_html += "\n" + compile_section(
                         sublist_part.strip(), 
@@ -199,14 +190,18 @@ def compile_section(section: str, settings: Dict[SCSET, Any] = {}, code_match_re
         for token in tokens:
             token = token.strip()
             parts = token.split(" ", 1)
-            if len(parts) != 2:
-                error(f"The image tag '{image_match}' has an invalid parameter: '{token}'.")
             command = parts[0].lower()
             if command in image_info:
+                if len(parts) != 2:
+                    error(f"The image tag '{image_match}' has an invalid parameter: '{token}'.")
                 if image_info[command]:
                     error(f"The image tag '{image_match}' has duplicated too many '{command}' parameters.")
                 else:
                     image_info[command] = parts[1]
+            elif command == "expand":
+                image_info["link"] = image_info["img"]
+            else:
+                error(f"The image tag '{image_match}' has an unknown parameter '{command}'.")
         if not image_info["img"]:
             error(f"The image tag '{image_match}' is missing the image path.")
         html_image_tag = f"<img src=\"{image_info['img']}\""
@@ -452,13 +447,17 @@ if __name__ == "__main__":
         save_page(filename.stem, title, page_html, previous_doc, next_doc, page_number, has_home)
 
     # Create table of contents
-    page_html = "<h1>Table of Contents</h1>\n<ol id=\"table-of-contents\">"
-    for file in files:
+    page_html = "<h1>Table of Contents</h1>"
+    index_image = Path("images") / "index_image.png"
+    if (Path(RESULT_DIRECTORY) / index_image).is_file():
+        page_html += f'\n<p><img src="{index_image.as_posix()}" alt=""></p>'
+    page_html += '\n<ol id="table-of-contents">'
+    for file in sorted(files, key=document_titles.__getitem__):
         page_path = translate_page_name(Path(file.stem))
         page_title = document_titles[file]
         if file.stem == "home":
             page_title += " <i><small>(Homepage)</small></i>"
-        page_html += f"\n<li><a href=\"{page_path}\">{page_title}</a></li>"
+        page_html += f'\n<li><a href="{page_path}">{page_title}</a></li>'
     page_html += "\n</ol>"
     previous_doc = translate_page_name(Path(files[- 1].stem))
     next_doc = translate_page_name(Path(files[0].stem))

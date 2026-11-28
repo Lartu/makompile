@@ -17,28 +17,46 @@ To create a Makompile project, you need the following directory structure:
   * `styles.css` __(you will use this file to style your website)__
   * `makompile.py` __(the Makompile compiler)__
 
-Inside `/docs` you are supposed to create as many `.txt` files as you want. Make
+Inside `/source` you are supposed to create as many `.txt` files as you want. Make
 sure their contents are formatted used the Makompile format (more on this below).
 The name of the `.txt` file **MUST** be in lowercase.
+You need at least one `.txt` file directly in `/source`. Files inside subfolders are ignored.
 
 If you have a file called `home.txt`, this will also act as the homepage
 of your website. Since websites require a homepage, if you host it on a server without
 having written your `home.txt` your website might not work properly.
+`home.txt` becomes `index.html`, and a Home link appears in the navigation.
 
 If you have a folder called `/include`, the contents of that folder will be copied into the
 `/docs` folder every time you rebuild your site.
 
-For technical reasons, you cannot have a file named `index.txt` in your `/docs` directory.
+For technical reasons, you cannot have a file named `index.txt` in your `/source` directory.
 You've been warned!
+Leave `sitemap.html` for the generated table of contents, so avoid `sitemap.txt` too.
 
 Try to keep the names of your txt files in only `A-z` letters, numbers, and the characters
 `_`, `-`, `~` and `.`, otherwise some errors may arise.
+Spaces become underscores in the output, so `like this.txt` becomes `like_this.html`.
+Extra dots can also change the filename. For example, `release.notes.txt` becomes `release.html`.
 
 ## Compiling your Makompile Project
 
 To compile your Makompile project just run `python3 makompile.py` from the
 root of your project. A `/docs` directory will be created with all your site inside
 of it.
+
+A rebuild clears out `/docs` before copying your includes and generating pages.
+Keep your original files in `/source` and `/include`. The compiler embeds
+`styles.css` in each page.
+
+### Table of Contents
+
+Makompile lists pages by their titles in `sitemap.html`. To show an image above the list,
+put an `index_image.png` file in `include/images/`. If the file is missing, the table of
+contents displays without an image.
+
+The previous and next arrows and page numbers follow filename order. The
+arrows go through the table of contents between the last and first pages.
 
 ## The Makompile Document Format
 
@@ -50,11 +68,17 @@ Lines that start with `##` are subtitles. They look big.
 
 Lines that start with `###` are sub-subtitles. They look somewhat big.
 
+Leave a blank line between paragraphs and after headings. You can wrap a
+paragraph across several lines in the source.
+
+The first `#` title is used in the browser tab and table of contents. If
+there's no `#` title, Makompile uses the capitalized filename without `.txt`.
+
 ### Links
 
 Links to pages within your website are written `[Like This]`, assuming a file named
-`like this.txt` exists in your `/docs` directory. `[LIKE THIS]` and `[LiKe ThIs]`
-point to the same page because the intralinks are case-insensitive. They look [Like This].
+`like this.txt` exists in your `/source` directory. `[LIKE THIS]` and `[LiKe ThIs]`
+point to the same page because the intralinks are case-insensitive. They look [Like This | Makompile].
 
 They can also link to pages outside your website. For example `[https://github.com]` will link to
 [https://github.com]. But that doesn't look nice, does it?
@@ -62,6 +86,9 @@ They can also link to pages outside your website. For example `[https://github.c
 If you want to change the displayed text of a link, you can do it like this: `[Visit GitHub | https://github.com]`
 or `[visit the page that was called "Like This" | Like This]`. Now our [GitHub | https://github.com] link looks
 much better!
+
+Links to known Makompile pages open in the same tab. Other destinations,
+including relative paths like `files/guide.pdf`, open in a new tab.
 
 ### Lists
 
@@ -71,7 +98,7 @@ lists and `%` is used for **ordered** lists.
 There must not be any
 empty lines between list elements, otherwise multiple lists will be created. Lists
 cannot mix different bullet types. Sublists can be created by adding **two (2)**
-spaces before the bullet. Sub-sublists by adding **four (2)**. Sub-sub-sublists by
+spaces before the bullet. Sub-sublists by adding **four (4)**. Sub-sub-sublists by
 adding six(6), and so on and so on. For example:
 
 ```
@@ -102,6 +129,8 @@ That list will be rendered like this:
 % Indeed it is!
   % With a sublist in it!
 
+Items in an ordered sublist count up from 1 within that sublist.
+
 ### Images
 
 To embed images in your Makompile document, use: `[[ img path_to_image ]]`
@@ -117,6 +146,13 @@ Pictures also support other paramenters:
 These parameters can also be combined in any order:
 
 `[[img mako.png | alt Mako from Eterspire! | link https://eterspire.com | class character]]`
+
+To make an image open its own file when clicked, add `expand` after the image path.
+For example, `[[ img picture.png | expand ]]`. Use `expand` or `link` to choose
+where the image links.
+
+Image tags need an `img` path. Unknown parameters or repeated parameters
+such as `alt` cause a build error.
 
 ### Styling
 
@@ -138,6 +174,9 @@ lines the code, and then closing it with another line that's just three backtick
 # the code section.
 # ```
 ```
+
+Makompile passes HTML through to the browser, even inside code. To show
+literal HTML in a code example, write entities like `&amp;lt;` and `&amp;gt;`.
 
 That's it!
 

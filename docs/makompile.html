@@ -91,69 +91,80 @@ own websites too!</p>
 To create a Makompile project, you need the following directory structure:</p>
 <ul>
 <li>
-
 <i>(the root of your project)</i>
 <ul>
 <li>
-
 <code>/source</code> <i>(you will store your <code>.txt</code> files here)</i>
 </li>
-</ul>
-<ul>
 <li>
-
 <code>/include</code> <i>(optional, see below)</i>
 </li>
-</ul>
-<ul>
 <li>
-
 <code>styles.css</code> <i>(you will use this file to style your website)</i>
 </li>
-</ul>
-<ul>
 <li>
-
 <code>makompile.py</code> <i>(the Makompile compiler)</i>
 </li>
 </ul>
 </li>
 </ul>
-<p>Inside <code>/docs</code> you are supposed to create as many <code>.txt</code> files as you want. Make
+<p>Inside <code>/source</code> you are supposed to create as many <code>.txt</code> files as you want. Make
 sure their contents are formatted used the Makompile format (more on this below).
-The name of the <code>.txt</code> file <b>MUST</b> be in lowercase.</p>
+The name of the <code>.txt</code> file <b>MUST</b> be in lowercase.
+You need at least one <code>.txt</code> file directly in <code>/source</code>. Files inside subfolders are ignored.</p>
 <p>If you have a file called <code>home.txt</code>, this will also act as the homepage
 of your website. Since websites require a homepage, if you host it on a server without
-having written your <code>home.txt</code> your website might not work properly.</p>
+having written your <code>home.txt</code> your website might not work properly.
+<code>home.txt</code> becomes <code>index.html</code>, and a Home link appears in the navigation.</p>
 <p>If you have a folder called <code>/include</code>, the contents of that folder will be copied into the
 <code>/docs</code> folder every time you rebuild your site.</p>
-<p>For technical reasons, you cannot have a file named <code>index.txt</code> in your <code>/docs</code> directory.
-You've been warned!</p>
+<p>For technical reasons, you cannot have a file named <code>index.txt</code> in your <code>/source</code> directory.
+You've been warned!
+Leave <code>sitemap.html</code> for the generated table of contents, so avoid <code>sitemap.txt</code> too.</p>
+<p>Try to keep the names of your txt files in only <code>A-z</code> letters, numbers, and the characters
+<code>_</code>, <code>-</code>, <code>~</code> and <code>.</code>, otherwise some errors may arise.
+Spaces become underscores in the output, so <code>like this.txt</code> becomes <code>like_this.html</code>.
+Extra dots can also change the filename. For example, <code>release.notes.txt</code> becomes <code>release.html</code>.</p>
 <h2>Compiling your Makompile Project</h2>
 <p>To compile your Makompile project just run <code>python3 makompile.py</code> from the
 root of your project. A <code>/docs</code> directory will be created with all your site inside
 of it.</p>
+<p>A rebuild clears out <code>/docs</code> before copying your includes and generating pages.
+Keep your original files in <code>/source</code> and <code>/include</code>. The compiler embeds
+<code>styles.css</code> in each page.</p>
+<h3>Table of Contents</h3>
+<p>Makompile lists pages by their titles in <code>sitemap.html</code>. To show an image above the list,
+put an <code>index_image.png</code> file in <code>include/images/</code>. If the file is missing, the table of
+contents displays without an image.</p>
+<p>The previous and next arrows and page numbers follow filename order. The
+arrows go through the table of contents between the last and first pages.</p>
 <h2>The Makompile Document Format</h2>
 <h3>Titles</h3>
 <p>Lines that start with <code>#</code> are titles. They look very big.</p>
 <p>Lines that start with <code>##</code> are subtitles. They look big.</p>
 <p>Lines that start with <code>###</code> are sub-subtitles. They look somewhat big.</p>
+<p>Leave a blank line between paragraphs and after headings. You can wrap a
+paragraph across several lines in the source.</p>
+<p>The first <code>#</code> title is used in the browser tab and table of contents. If
+there's no <code>#</code> title, Makompile uses the capitalized filename without <code>.txt</code>.</p>
 <h3>Links</h3>
 <p>Links to pages within your website are written <code>[Like This]</code>, assuming a file named
-<code>like this.txt</code> exists in your <code>/docs</code> directory. <code>[LIKE THIS]</code> and <code>[LiKe ThIs]</code>
-point to the same page because the intralinks are case-insensitive. They look <a href="Like This" target=_blank>Like This</a>.</p>
+<code>like this.txt</code> exists in your <code>/source</code> directory. <code>[LIKE THIS]</code> and <code>[LiKe ThIs]</code>
+point to the same page because the intralinks are case-insensitive. They look <a href="makompile.html">Like This</a>.</p>
 <p>They can also link to pages outside your website. For example <code>[https://github.com]</code> will link to
 <a href="https://github.com" target=_blank>https://github.com</a>. But that doesn't look nice, does it?</p>
 <p>If you want to change the displayed text of a link, you can do it like this: <code>[Visit GitHub | https://github.com]</code>
 or <code>[visit the page that was called "Like This" | Like This]</code>. Now our <a href="https://github.com" target=_blank>GitHub</a> link looks
 much better!</p>
+<p>Links to known Makompile pages open in the same tab. Other destinations,
+including relative paths like <code>files/guide.pdf</code>, open in a new tab.</p>
 <h3>Lists</h3>
 <p>Lists in Makompile are created using <code>*</code> or <code>%</code> as bullets. <code>*</code> is used for <b>unordered</b>
 lists and <code>%</code> is used for <b>ordered</b> lists.</p>
 <p>There must not be any
 empty lines between list elements, otherwise multiple lists will be created. Lists
 cannot mix different bullet types. Sublists can be created by adding <b>two (2)</b>
-spaces before the bullet. Sub-sublists by adding <b>four (2)</b>. Sub-sub-sublists by
+spaces before the bullet. Sub-sublists by adding <b>four (4)</b>. Sub-sub-sublists by
 adding six(6), and so on and so on. For example:</p>
 <pre>
 * This is an unordered list element.
@@ -170,78 +181,67 @@ adding six(6), and so on and so on. For example:</p>
 <p>That list will be rendered like this:</p>
 <ul>
 <li>
-
 This is an unordered list element.
 </li>
 <li>
-
 This is another element.
 <ul>
 <li>
-
 Oops! This element has a subelement!
 </li>
-</ul>
-<ul>
 <li>
-
 Another one??
 <ul>
 <li>
-
 What is happening? A new sublist!
 </li>
 </ul>
 </li>
-</ul>
-<ul>
 <li>
-
 That one was short.
 </li>
 </ul>
 </li>
 <li>
-
 Never mind.
 </li>
 </ul>
 <ol>
 <li>
-
 This is a different list!
 </li>
 <li>
-
 Indeed it is!
 <ol>
 <li>
-
 With a sublist in it!
 </li>
 </ol>
 </li>
 </ol>
+<p>Items in an ordered sublist count up from 1 within that sublist.</p>
 <h3>Images</h3>
 <p>To embed images in your Makompile document, use: <code>[[ img path_to_image ]]</code></p>
 <p>For example: <code>[[ img images/makompile_logo.png ]]</code></p>
 <p>Pictures also support other paramenters:</p>
 <ul>
 <li>
-
 Use <code>alt</code> for <b>alt text</b>. For example: <code>[[ img images/makompile_logo.png | alt The logo of Makompile ]]</code>
 </li>
 <li>
-
 Use <code>link</code> to create <b>link images</b>. For example: <code>[[ img google_logo.png | link https://google.com ]]</code>
 </li>
 <li>
-
 Use <code>class</code> to set a <b>CSS class</b> for this image element. For example: <code>[[ img picture.png | class my_picture ]]</code>
 </li>
 </ul>
 <p>These parameters can also be combined in any order:</p>
 <p><code>[[img mako.png | alt Mako from Eterspire! | link https://eterspire.com | class character]]</code></p>
+<p>To make an image open its own file when clicked, add <code>expand</code> after the image path.
+For example, <code>[[ img picture.png | expand ]]</code>. Use <code>expand</code> or <code>link</code> to choose
+where the image links.</p>
+<p>Image tags need an <code>img</code> path. Unknown parameters or repeated parameters
+such as <code>alt</code> cause a build error.</p>
 <h3>Styling</h3>
 <p>Makompile also supports <i>italic text</i> (<code>__italic text__</code>), <b>bold text</b> (<code>**bold text**</code>)
 and <small>small text</small> (<code>_*small text*_</code>). Inline code can be created with backticks, like this:</p>
@@ -256,6 +256,8 @@ lines the code, and then closing it with another line that's just three backtick
 # each line here so that the ``` inside this code section will not close
 # the code section.
 # ```</pre>
+<p>Makompile passes HTML through to the browser, even inside code. To show
+literal HTML in a code example, write entities like <code>&amp;lt;</code> and <code>&amp;gt;</code>.</p>
 <p>That's it!</p>
 <h2>The Makompile Source Code</h2>
 <p>Makompile is a single Python file. Visit the <a href="https://github.com/lartu/makompile" target=_blank>GitHub Repository</a> to check it.
